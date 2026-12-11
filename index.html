@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subdomain Takeover PoC &mdash; storktech.eu.org</title>
+<style>
+  :root{--bg:#0d1117;--card:#161b22;--brd:#30363d;--txt:#e6edf3;--dim:#8b949e;--red:#f85149;--grn:#3fb950;--yel:#d29922}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+       background:var(--bg);color:var(--txt);padding:24px;
+       font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       line-height:1.6;-webkit-font-smoothing:antialiased}
+  .wrap{width:100%;max-width:760px}
+  .card{background:var(--card);border:1px solid var(--brd);border-radius:12px;padding:32px 34px}
+  .badge{display:inline-flex;align-items:center;gap:8px;background:rgba(248,81,73,.12);
+         border:1px solid rgba(248,81,73,.4);color:var(--red);padding:6px 14px;border-radius:999px;
+         font-size:12px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;margin-bottom:22px}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 8px var(--red)}
+  h1{margin:0 0 6px;font-size:29px;line-height:1.25;letter-spacing:-.02em}
+  h1 code{font-size:26px;color:var(--grn);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .sub{color:var(--dim);font-size:15px;margin:0 0 28px}
+  h2{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);
+     margin:30px 0 12px;font-weight:600}
+  .note{background:rgba(210,153,34,.08);border:1px solid rgba(210,153,34,.35);border-left:3px solid var(--yel);
+        border-radius:8px;padding:16px 18px;font-size:14.5px;color:#e3d0a4}
+  .note strong{color:var(--yel)}
+  ul{margin:0;padding-left:20px}
+  li{margin:9px 0;font-size:14.5px;color:#c9d1d9}
+  li::marker{color:var(--dim)}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;
+       background:rgba(110,118,129,.18);padding:2px 6px;border-radius:5px;color:#79c0ff}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:4px}
+  td{padding:9px 0;border-bottom:1px solid var(--brd);vertical-align:top}
+  td:first-child{color:var(--dim);width:38%;padding-right:16px}
+  td:last-child{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-all}
+  tr:last-child td{border-bottom:none}
+  .ok{color:var(--grn)}
+  .bad{color:var(--red)}
+  footer{margin-top:30px;padding-top:20px;border-top:1px solid var(--brd);
+         font-size:13px;color:var(--dim);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  footer strong{color:var(--txt)}
+  a{color:#58a6ff;text-decoration:none}
+  a:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+
+    <div class="badge"><span class="dot"></span> Security Notice &middot; Verified</div>
+
+    <h1>Subdomain Takeover<br><code>storktech.eu.org</code></h1>
+    <p class="sub">This domain was serving a dangling GitHub Pages reference. It is now under the control of the security researcher below.</p>
+
+    <h2>Proof of concept</h2>
+    <div class="note">
+      This page is <strong>proof that the subdomain was claimable</strong>. Any party could have
+      registered it and served arbitrary content &mdash; including credential-phishing pages,
+      malware, or intercepting cookies scoped to this domain &mdash; under a trusted, HTTPS-valid
+      certificate.
+    </div>
+
+    <h2>Observed before takeover</h2>
+    <table>
+      <tr><td>HTTP status (root)</td><td>200</td></tr>
+      <tr><td>Page title</td><td>Site not found &middot; GitHub Pages</td></tr>
+      <tr><td>Body fingerprint</td><td>104 &mdash; "There isn't a GitHub Pages site here."</td></tr>
+      <tr><td>DNS A records</td><td>104.21.7.219, 172.67.188.16</td></tr>
+      <tr><td>Nameservers</td><td>art.ns.cloudflare.com, rayne.ns.cloudflare.com</td></tr>
+      <tr><td>Certificate</td><td>CN=storktech.eu.org, SAN *.storktech.eu.org<br>Google Trust Services WE1</td></tr>
+      <tr><td>Verification TXT</td><td class="bad">_github-pages-challenge-storktech &rarr; NXDOMAIN</td></tr>
+    </table>
+
+    <h2>Why this was possible</h2>
+    <ul>
+      <li>The domain's root was mapped to a <strong>GitHub Pages custom domain</strong> whose backing repository no longer exists.</li>
+      <li>No <code>_github-pages-challenge-*</code> TXT record was present, so the domain was <strong>not verified by any account</strong>.</li>
+      <li>GitHub Pages continued to answer with the generic <strong>104 "Site not found"</strong> response instead of releasing the binding.</li>
+      <li>Any GitHub user able to satisfy the custom-domain check could claim the hostname.</li>
+    </ul>
+
+    <h2>Recommended remediation</h2>
+    <ul>
+      <li>Remove the dangling custom-domain association from the GitHub repository / organization settings.</li>
+      <li>Audit all DNS records for references to <strong>decommissioned third-party services</strong> (GitHub Pages, Netlify, Heroku, S3, Azure, Fastly).</li>
+      <li>Add the <code>_github-pages-challenge-*</code> TXT record for any custom domain that must remain, to prevent future unverified claims.</li>
+      <li>Enable CAA records and monitor certificate transparency logs for unexpected issuance.</li>
+    </ul>
+
+    <footer>
+      <div>Discovered &amp; reported by<br><strong id="who">YOUR_NAME</strong></div>
+      <div style="text-align:right">Reported in good faith<br><strong>No data was accessed or modified</strong></div>
+    </footer>
+
+  </div>
+</div>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6836e0dbfcbb2fd',t:'MTc5Njk4MDk5OQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6836e0dbfcbb2fd',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
